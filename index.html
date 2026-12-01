@@ -3965,8 +3965,10 @@ function Income({invoices, setInvoices, prof, setProf, expenses, province, cats,
   }
   function closePrv(){ setPrv(o=>{ if(o) URL.revokeObjectURL(o.url); return null; }); }
   async function voidInv(i){
-    const emailIt=!i.imported && (i.sent||i.paid);
+    let emailIt=!i.imported && (i.sent||i.paid);
     if(!window.confirm('Void invoice '+i.num+'? It will be stamped VOID and left out of your GST totals.'+(emailIt?' Next you can email the voided copy to the client.':''))) return;
+    // Not marked sent here, but it may have gone out some other way (Gmail, share sheet, download)
+    if(!i.imported && !emailIt) emailIt=window.confirm('Did you already send invoice '+i.num+' to the client by any other route?\n\nOK = prepare a void email to them.\nCancel = just void it.');
     const v={...i,void:localToday()}; upd(i.id,{void:v.void}); setEdit(null);
     if(emailIt) await send(v,true);
   }
@@ -4139,6 +4141,7 @@ function Income({invoices, setInvoices, prof, setProf, expenses, province, cats,
                 {i.imported && <div style={{display:'flex',gap:8,marginTop:8,alignItems:'center'}}><button style={bs} onClick={()=>dupInvoice(i)}>Duplicate</button>{i.void?<button style={bs} onClick={()=>unvoid(i)}>Restore</button>:<button style={{...bs,color:T.red}} onClick={()=>voidInv(i)}>Void</button>}<button style={{marginLeft:'auto',background:'none',border:'none',color:T.text,opacity:.4,fontSize:12,padding:'6px 4px',cursor:'pointer'}} onClick={()=>delInvoice(i)}>Delete</button></div>}
                 {!i.imported && <div style={{display:'flex',gap:8,marginTop:8,flexWrap:'wrap',alignItems:'center'}}>
                   {!i.void && <button style={bs} disabled={busy===i.id} onClick={()=>send(i)}>{busy===i.id?'Working…':(i.sent?'Send again':'Send')}</button>}
+                  {i.void && <button style={bs} onClick={()=>send(i,true)}>Email void notice</button>}
                   <button style={bs} onClick={()=>preview(i)}>Preview</button>
                   <button style={bs} onClick={()=>download(i)}>PDF</button>
                   <button style={bs} onClick={()=>dupInvoice(i)}>Duplicate</button>
@@ -5224,7 +5227,7 @@ function PinScreen({pinInput, setPinInput, pinError, onSubmit, prompt, bioReady,
             🔓 Use Face ID / Touch ID
           </button>
         )}
-        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.11.26y</div>
+        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.12.01a</div>
       </div>
     </div>
   );
