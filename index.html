@@ -805,6 +805,7 @@ function App() {
   const [vendors,  setVendors]  = useState(()=>lsLoad('vendors', []));
   const [recurring,setRecurring]= useState(()=>lsLoad('recurring', []));
   const [mileage,  setMileage]  = useState(()=>lsLoad('mileage', []));
+  const [cash,     setCash]     = useState(()=>lsLoad('cash', []));
   const [invoices, setInvoices] = useState(()=>lsLoad('invoices', []));
   const [invProf,  setInvProf]  = useState(()=>({...INV_DEF,...lsLoad('invProfile', {})}));
   window.kbwClients = clients;
@@ -1283,6 +1284,7 @@ function App() {
   useEffect(()=>{ lsSave('vendors',vendors); },[vendors]);
   useEffect(()=>{ lsSave('recurring',recurring); },[recurring]);
   useEffect(()=>{ lsSave('mileage',mileage); },[mileage]);
+  useEffect(()=>{ lsSave('cash',cash); },[cash]);
   useEffect(()=>{ lsSave('invoices',invoices); },[invoices]);
   useEffect(()=>{ lsSave('invProfile',invProf); },[invProf]);
   useEffect(()=>{ lsSave('gToken',   gToken);    },[gToken]);
@@ -1299,10 +1301,10 @@ function App() {
   useEffect(()=>{ latestMedical.current = medical; },[medical]);
   const firstSettings = useRef(true);
   useEffect(()=>{
-    latestSettings.current = { theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, invoices, invProfile: invProf };
+    latestSettings.current = { theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, cash, invoices, invProfile: invProf };
     if (firstSettings.current) { firstSettings.current = false; return; }
     if (window._ghReady && !window._ghLoading) settingsDirty.current = true;
-  },[theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, invoices, invProf]);
+  },[theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, cash, invoices, invProf]);
 
   // Load saved data from GitHub (startup, and right after a token is saved in Settings)
   async function pullFromGitHub(token) {
@@ -1371,6 +1373,7 @@ function App() {
         if (Array.isArray(st.vendors)) { setVendors(st.vendors); lsSave('vendors', st.vendors); }
         if (Array.isArray(st.recurring)) { setRecurring(st.recurring); lsSave('recurring', st.recurring); }
         if (Array.isArray(st.mileage)) { setMileage(st.mileage); lsSave('mileage', st.mileage); }
+        if (Array.isArray(st.cash)) { setCash(st.cash); lsSave('cash', st.cash); }
         if (Array.isArray(st.invoices)) { setInvoices(st.invoices); lsSave('invoices', st.invoices); }
         if (st.invProfile && typeof st.invProfile==='object') { const ip={...INV_DEF,...st.invProfile}; setInvProf(ip); lsSave('invProfile', ip); }
         if (typeof st.gClientId === 'string' && st.gClientId) { setGClientId(st.gClientId); lsSave('gClientId', st.gClientId); }
@@ -1406,7 +1409,7 @@ function App() {
     window._ghDirty = true;
     clearTimeout(ghSaveTimer.current);
     ghSaveTimer.current = setTimeout(()=>{ ghSave(latestExpenses.current, latestMedical.current); }, 2000);
-  },[expenses, medical, theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, invoices, invProf]);
+  },[expenses, medical, theme, logo, cats, province, statCards, gClientId, cards, clients, vendors, recurring, mileage, cash, invoices, invProf]);
 
   // Pull the latest when you come back to the app (never while a local change is still waiting to save)
   const lastPullAt = useRef(Date.now());
@@ -1751,7 +1754,7 @@ function App() {
     return ()=>window.removeEventListener('keydown', h);
   },[modal, fullImg]);
   const dExp = detailExp ? (expenses.find(x=>x.id===detailExp.id) || null) : null;
-  const TITLES = {dashboard:'Dashboard',expenses:'Expenses',categories:'Categories',medical:'Medical',summary:'Summary',mileage:'Mileage',income:'Income'};
+  const TITLES = {dashboard:'Dashboard',expenses:'Expenses',categories:'Categories',medical:'Medical',summary:'Summary',mileage:'Mileage',income:'Income',cash:'Cash'};
   const hasFilters = ['dashboard','expenses','categories','summary'].includes(tab);
   const filtersActive = filter.cat!=='all' || !!filter.dateFrom || !!filter.dateTo || filter.sort!=='date';
   const syncLabel = syncSt.s==='ok' ? 'Synced' : syncSt.s==='syncing' ? 'Syncing…' : syncSt.s==='error' ? 'Sync failed' : 'Sync';
@@ -1776,7 +1779,7 @@ function App() {
             </div>
           </div>
           <div className="nav">
-            {['dashboard','expenses','categories','medical','summary','mileage','income'].map(t=>(
+            {['dashboard','expenses','categories','medical','summary','mileage','income','cash'].map(t=>(
               <button key={t} className={`nb${tab===t?' on':''}`} style={{color:T.text}} onClick={()=>setTab(t)}>
                 <span className="nb-i"><Ic n={t} s={21}/></span><span>{t[0].toUpperCase()+t.slice(1)}</span>
               </button>
@@ -1872,6 +1875,7 @@ function App() {
         {tab==='categories' && <Categories {...{filtered,cats,province,T,getCat,calcBD}} onEditCat={c=>{setEditCat(c);setModal('catEdit');}} />}
         {tab==='medical'    && <MedicalTab medical={medical} setMedical={setMedical} T={T} onZoom={zoomTo} onDriveBackup={handleMedicalDriveBackup} gClientId={gClientId} />}
         {tab==='income'     && <Income gClientId={gClientId} logoImg={logo.logoImg} invoices={invoices} setInvoices={setInvoices} prof={invProf} setProf={setInvProf} expenses={expenses} province={province} cats={cats} T={T} dl={dl} />}
+        {tab==='cash'       && <Cash cash={cash} setCash={setCash} T={T} dl={dl} />}
         {tab==='mileage'    && <Mileage mileage={mileage} setMileage={setMileage} clients={clients} T={T} dl={dl} />}
         {tab==='summary'    && <Summary    {...{filtered,statVals,statCards,cats,province,T,getCat,calcBD}} exportCSV={exportCSV} exportXLS={exportXLS} />}
       </div>
@@ -3460,6 +3464,69 @@ async function drivingKm(a,b){
   const j=await r.json(); if(!j.routes||!j.routes.length) throw new Error('No driving route found between those addresses.');
   return j.routes[0].distance/1000;
 }
+function Cash({cash, setCash, T, dl}) {
+  const inp={background:T.bg4,borderColor:T.border,color:T.text};
+  const thisYear=String(new Date().getFullYear());
+  const [year,setYear]=useState(thisYear);
+  const [date,setDate]=useState(localToday());
+  const [amt,setAmt]=useState('');
+  const [from,setFrom]=useState('');
+  const [note,setNote]=useState('');
+  const years=[...new Set([thisYear,...cash.map(c=>c.date.slice(0,4))])].sort().reverse();
+  const yList=cash.filter(c=>c.date.startsWith(year)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const tot=yList.reduce((s,c)=>s+(+c.amount||0),0);
+  const mk=localToday().slice(0,7);
+  const monthTot=cash.filter(c=>c.date.startsWith(mk)).reduce((s,c)=>s+(+c.amount||0),0);
+  const people=[...new Set(cash.map(c=>c.from).filter(Boolean))];
+  function add(){
+    const a=parseFloat(amt); if(!(a>0)||!date) return;
+    setCash(p=>[...p,{id:Date.now(),date,amount:Math.round(a*100)/100,from:from.trim(),note:note.trim()}]);
+    setAmt(''); setNote('');
+  }
+  function exportCSV(){
+    const rows=[['Date','From','Amount','Note'],...yList.slice().reverse().map(c=>[c.date,c.from||'',(+c.amount).toFixed(2),c.note||''])];
+    dl('Cash_received_'+year+'.csv','text/csv',rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'));
+  }
+  const num={fontVariantNumeric:'tabular-nums'};
+  return (
+    <div>
+      <div className="sgrid" style={{marginBottom:14}}>
+        <div className="sc" style={{background:T.bg2,borderColor:T.border}}><div className="sc-bar" style={{background:T.green}}/><div className="sc-lbl">Received this month</div><div className="sc-val" style={{color:T.green,...num}}>{cad(monthTot)}</div><div className="sc-sub">cash</div></div>
+        <div className="sc" style={{background:T.bg2,borderColor:T.border}}><div className="sc-bar" style={{background:T.blue}}/><div className="sc-lbl">Received {year}</div><div className="sc-val" style={{color:T.blue,...num}}>{cad(tot)}</div><div className="sc-sub">{yList.length} entr{yList.length===1?'y':'ies'}</div></div>
+      </div>
+      <div style={{fontSize:12,opacity:.55,marginBottom:12}}>A separate log. Nothing here counts toward your income, GST or tax estimate.</div>
+      <div className="card" style={{background:T.bg2,borderColor:T.border,marginBottom:14}}>
+        <div style={{fontWeight:700,marginBottom:10}}>Log cash received</div>
+        <datalist id="kbw-cash-people">{people.map(x=><option key={x} value={x}/>)}</datalist>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:10}}>
+          <div><label className="fl">Date</label><input type="date" style={{...inp,height:34}} value={date} onChange={e=>setDate(e.target.value)}/></div>
+          <div><label className="fl">Amount</label><input type="number" inputMode="decimal" style={inp} placeholder="0.00" value={amt} onChange={e=>setAmt(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }}/></div>
+        </div>
+        <div className="fg"><label className="fl">From</label><input type="text" list="kbw-cash-people" style={inp} placeholder="Who gave it to you" value={from} onChange={e=>setFrom(e.target.value)}/></div>
+        <div className="fg"><label className="fl">Note (optional)</label><input type="text" style={inp} placeholder="e.g. paid me back for dinner" value={note} onChange={e=>setNote(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }}/></div>
+        <button style={{width:'100%',padding:'12px',borderRadius:10,border:'none',background:T.accent,color:'#fff',fontSize:15,fontWeight:600,cursor:'pointer',opacity:parseFloat(amt)>0?1:.5}} onClick={add}>Add</button>
+      </div>
+      <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:12}}>
+        <select value={year} onChange={e=>setYear(e.target.value)} className="xbtn" style={{borderColor:T.border,color:T.text,background:'transparent'}}>{years.map(y=><option key={y} style={{color:'#000'}}>{y}</option>)}</select>
+        <button style={{padding:'8px 14px',borderRadius:9,fontSize:13,fontWeight:600,border:`1px solid ${T.border}`,background:T.bg4,color:T.text}} onClick={exportCSV}>CSV</button>
+      </div>
+      {yList.length===0
+        ? <div className="empty"><div style={{fontSize:44,marginBottom:12}}>💵</div><div>No cash logged for {year}</div></div>
+        : <div className="etbl" style={{borderColor:T.border}}>
+            {yList.map(c=>(
+              <div key={c.id} style={{display:'flex',alignItems:'center',gap:10,padding:'12px 16px',borderBottom:`1px solid ${T.border}`,background:T.bg2,fontSize:13}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontWeight:600}}>{c.from||'Cash received'}</div>
+                  <div style={{opacity:.55,fontSize:12}}>{longDate(c.date)}{c.note?' · '+c.note:''}</div>
+                </div>
+                <div style={{fontWeight:600,color:T.green,...num}}>{cad(c.amount)}</div>
+                <button aria-label="Delete entry" style={{background:'none',border:'none',color:T.red,fontSize:13,opacity:.7}} onClick={()=>{ if(window.confirm('Delete this entry?')) setCash(p=>p.filter(x=>x.id!==c.id)); }}>✕</button>
+              </div>))}
+          </div>}
+    </div>
+  );
+}
+
 function Mileage({mileage, setMileage, clients, T, dl}) {
   const inp={background:T.bg4,borderColor:T.border,color:T.text};
   const thisYear = String(new Date().getFullYear());
@@ -4271,6 +4338,7 @@ const IC = {
   medical:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
   summary:'M3 17l6-6 4 4 8-8M15 7h6v6',
   mileage:'M5 11l1.5-5h11L19 11M3 11h18v6H3zM7 17v2M17 17v2',
+  cash:'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM6 10v.01M18 14v.01',
   income:'M12 3v18M16.5 7.5C16.5 6 14.5 5 12 5S7.5 6.2 7.5 8s1.8 2.5 4.5 3 4.5 1.2 4.5 3-2 3-4.5 3-4.5-1-4.5-2.5',
   more:'M5 12h.01M12 12h.01M19 12h.01',
   theme:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18',
@@ -5227,7 +5295,7 @@ function PinScreen({pinInput, setPinInput, pinError, onSubmit, prompt, bioReady,
             🔓 Use Face ID / Touch ID
           </button>
         )}
-        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.12.01a</div>
+        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.12.01b</div>
       </div>
     </div>
   );
