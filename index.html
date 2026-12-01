@@ -3472,22 +3472,43 @@ function Cash({cash, setCash, T, dl}) {
   const [amt,setAmt]=useState('');
   const [from,setFrom]=useState('');
   const [note,setNote]=useState('');
-  const years=[...new Set([thisYear,...cash.map(c=>c.date.slice(0,4))])].sort().reverse();
-  const yList=cash.filter(c=>c.date.startsWith(year)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const [ed,setEd]=useState(null);
+  const [newP,setNewP]=useState('');
+  const [addingP,setAddingP]=useState(false);
+  const entries=cash.filter(c=>!c.kind);
+  const people=cash.filter(c=>c.kind==='person');
+  const years=[...new Set([thisYear,...entries.map(c=>c.date.slice(0,4))])].sort().reverse();
+  const yList=entries.filter(c=>c.date.startsWith(year)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const tot=yList.reduce((s,c)=>s+(+c.amount||0),0);
   const mk=localToday().slice(0,7);
-  const monthTot=cash.filter(c=>c.date.startsWith(mk)).reduce((s,c)=>s+(+c.amount||0),0);
-  const people=[...new Set(cash.map(c=>c.from).filter(Boolean))];
+  const monthTot=entries.filter(c=>c.date.startsWith(mk)).reduce((s,c)=>s+(+c.amount||0),0);
   function add(){
     const a=parseFloat(amt); if(!(a>0)||!date) return;
     setCash(p=>[...p,{id:Date.now(),date,amount:Math.round(a*100)/100,from:from.trim(),note:note.trim()}]);
     setAmt(''); setNote('');
+  }
+  function addPerson(){
+    const n=newP.trim(); if(!n) return;
+    if(!people.some(x=>x.name.toLowerCase()===n.toLowerCase())) setCash(p=>[...p,{id:Date.now(),kind:'person',name:n}]);
+    setFrom(n); setNewP(''); setAddingP(false);
+  }
+  function saveEdit(){
+    const a=parseFloat(ed.amount); if(!(a>0)||!ed.date) return;
+    setCash(p=>p.map(c=>c.id===ed.id?{...c,date:ed.date,amount:Math.round(a*100)/100,from:(ed.from||'').trim(),note:(ed.note||'').trim()}:c));
+    setEd(null);
   }
   function exportCSV(){
     const rows=[['Date','From','Amount','Note'],...yList.slice().reverse().map(c=>[c.date,c.from||'',(+c.amount).toFixed(2),c.note||''])];
     dl('Cash_received_'+year+'.csv','text/csv',rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'));
   }
   const num={fontVariantNumeric:'tabular-nums'};
+  const chip=(on)=>({fontSize:13,padding:'6px 12px',borderRadius:99,border:`1px solid ${on?T.accent:T.border}`,background:on?T.accent:T.bg4,color:on?'#fff':T.text,cursor:'pointer',display:'inline-flex',alignItems:'center',gap:6});
+  const peopleRow=(cur,set)=>(<div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:8}}>
+    {people.map(x=>(<span key={x.id} style={chip(cur.trim().toLowerCase()===x.name.toLowerCase())} onClick={()=>set(x.name)}>{x.name}<button type="button" aria-label={'Remove '+x.name} style={{background:'none',border:'none',color:'inherit',opacity:.55,fontSize:12,padding:0}} onClick={e=>{ e.stopPropagation(); if(window.confirm('Remove "'+x.name+'" from your list? Past entries keep the name.')) setCash(p=>p.filter(y=>y.id!==x.id)); }}>✕</button></span>))}
+    {addingP
+      ? <span style={{display:'inline-flex',gap:6}}><input type="text" autoFocus style={{...inp,width:130,padding:'6px 10px',fontSize:13}} placeholder="Name" value={newP} onChange={e=>setNewP(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') addPerson(); }}/><button type="button" style={chip(false)} onClick={addPerson}>Save</button></span>
+      : <span style={{...chip(false),borderStyle:'dashed',opacity:.8}} onClick={()=>setAddingP(true)}>+ Add person</span>}
+  </div>);
   return (
     <div>
       <div className="sgrid" style={{marginBottom:14}}>
@@ -3497,12 +3518,11 @@ function Cash({cash, setCash, T, dl}) {
       <div style={{fontSize:12,opacity:.55,marginBottom:12}}>A separate log. Nothing here counts toward your income, GST or tax estimate.</div>
       <div className="card" style={{background:T.bg2,borderColor:T.border,marginBottom:14}}>
         <div style={{fontWeight:700,marginBottom:10}}>Log cash received</div>
-        <datalist id="kbw-cash-people">{people.map(x=><option key={x} value={x}/>)}</datalist>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:10}}>
           <div><label className="fl">Date</label><input type="date" style={{...inp,height:34}} value={date} onChange={e=>setDate(e.target.value)}/></div>
           <div><label className="fl">Amount</label><input type="number" inputMode="decimal" style={inp} placeholder="0.00" value={amt} onChange={e=>setAmt(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }}/></div>
         </div>
-        <div className="fg"><label className="fl">From</label><input type="text" list="kbw-cash-people" style={inp} placeholder="Who gave it to you" value={from} onChange={e=>setFrom(e.target.value)}/></div>
+        <div className="fg"><label className="fl">From</label><input type="text" style={inp} placeholder="Tap a name below or type one" value={from} onChange={e=>setFrom(e.target.value)}/>{peopleRow(from,setFrom)}</div>
         <div className="fg"><label className="fl">Note (optional)</label><input type="text" style={inp} placeholder="e.g. paid me back for dinner" value={note} onChange={e=>setNote(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }}/></div>
         <button style={{width:'100%',padding:'12px',borderRadius:10,border:'none',background:T.accent,color:'#fff',fontSize:15,fontWeight:600,cursor:'pointer',opacity:parseFloat(amt)>0?1:.5}} onClick={add}>Add</button>
       </div>
@@ -3513,14 +3533,28 @@ function Cash({cash, setCash, T, dl}) {
       {yList.length===0
         ? <div className="empty"><div style={{fontSize:44,marginBottom:12}}>💵</div><div>No cash logged for {year}</div></div>
         : <div className="etbl" style={{borderColor:T.border}}>
-            {yList.map(c=>(
-              <div key={c.id} style={{display:'flex',alignItems:'center',gap:10,padding:'12px 16px',borderBottom:`1px solid ${T.border}`,background:T.bg2,fontSize:13}}>
+            {yList.map(c=> ed&&ed.id===c.id ? (
+              <div key={c.id} style={{padding:'14px 16px',borderBottom:`1px solid ${T.border}`,background:T.bg2,fontSize:13}}>
+                <div style={{fontWeight:700,marginBottom:10}}>Edit entry</div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:10}}>
+                  <div><label className="fl">Date</label><input type="date" style={{...inp,height:34}} value={ed.date} onChange={e=>setEd({...ed,date:e.target.value})}/></div>
+                  <div><label className="fl">Amount</label><input type="number" inputMode="decimal" style={inp} value={ed.amount} onChange={e=>setEd({...ed,amount:e.target.value})}/></div>
+                </div>
+                <div className="fg"><label className="fl">From</label><input type="text" style={inp} value={ed.from} onChange={e=>setEd({...ed,from:e.target.value})}/>{peopleRow(ed.from||'',v=>setEd({...ed,from:v}))}</div>
+                <div className="fg"><label className="fl">Note</label><input type="text" style={inp} value={ed.note} onChange={e=>setEd({...ed,note:e.target.value})}/></div>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                  <button style={{padding:'10px 18px',borderRadius:9,border:'none',background:T.accent,color:'#fff',fontWeight:600,fontSize:14}} onClick={saveEdit}>Save</button>
+                  <button style={{padding:'10px 16px',borderRadius:9,border:`1px solid ${T.border}`,background:T.bg4,color:T.text,fontSize:14}} onClick={()=>setEd(null)}>Cancel</button>
+                  <button style={{marginLeft:'auto',background:'none',border:'none',color:T.red,fontSize:13}} onClick={()=>{ if(window.confirm('Delete this entry?')){ setCash(p=>p.filter(x=>x.id!==c.id)); setEd(null); } }}>Delete</button>
+                </div>
+              </div>
+            ) : (
+              <div key={c.id} style={{display:'flex',alignItems:'center',gap:10,padding:'12px 16px',borderBottom:`1px solid ${T.border}`,background:T.bg2,fontSize:13,cursor:'pointer'}} onClick={()=>setEd({id:c.id,date:c.date,amount:String(c.amount),from:c.from||'',note:c.note||''})}>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:600}}>{c.from||'Cash received'}</div>
                   <div style={{opacity:.55,fontSize:12}}>{longDate(c.date)}{c.note?' · '+c.note:''}</div>
                 </div>
                 <div style={{fontWeight:600,color:T.green,...num}}>{cad(c.amount)}</div>
-                <button aria-label="Delete entry" style={{background:'none',border:'none',color:T.red,fontSize:13,opacity:.7}} onClick={()=>{ if(window.confirm('Delete this entry?')) setCash(p=>p.filter(x=>x.id!==c.id)); }}>✕</button>
               </div>))}
           </div>}
     </div>
@@ -5295,7 +5329,7 @@ function PinScreen({pinInput, setPinInput, pinError, onSubmit, prompt, bioReady,
             🔓 Use Face ID / Touch ID
           </button>
         )}
-        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.12.01b</div>
+        <div style={{fontSize:11,opacity:.3,marginTop:24}}>Tap the dots to use your keypad · Your PIN is the same on all your devices · v2026.12.01c</div>
       </div>
     </div>
   );
